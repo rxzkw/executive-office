@@ -323,7 +323,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 cursor-pointer transition-colors">
           <div>
             <div class="text-xs font-semibold text-slate-800">Show Dimensions (mm)</div>
-            <div class="text-[10px] text-slate-500">CAD callouts, red line &amp; chair zone</div>
+            <div class="text-[10px] text-slate-500">Desktop and charging strip measurements</div>
           </div>
           <input id="toggle-dimensions" type="checkbox" checked
             class="w-4 h-4 accent-slate-900 rounded cursor-pointer" />
@@ -1530,6 +1530,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
         modestyHeight: 458,    // Y = 262..720 mm
         modestyClearance: 262, // Floor clearance
         cableBoxDepth: 340,
+        cableHatch: {
+          fromCeoLeft: 200,
+          fromVisitorEdge: 150,
+          width: 350,
+          depth: 150,
+          lidClearance: 2
+        },
         cutoutWidth: 337,      // Along Z (Z = 453..790 mm)
         cutoutDepth: 53,       // Along X (X = 60..113 mm)
         cutoutOffsetEdge: 60,  // 60 mm from X = 0
@@ -1746,10 +1753,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         if (hatchOffset !== null) {
           // Convert desk coordinates to this layer’s local shape coordinates.
-          const left = (SPEC.totalLength - 300)/2 - hatchOffset;
-          const right = left + 300;
-          const far = depth - (150 - hatchOffset);
-          const near = far - 150;
+          const hatch = SPEC.cableHatch;
+          const left = hatch.fromCeoLeft - hatchOffset;
+          const right = left + hatch.width;
+          const far = depth - (hatch.fromVisitorEdge - hatchOffset);
+          const near = far - hatch.depth;
           const hole = new THREE.Path();
           hole.moveTo(left,near); hole.lineTo(left,far);
           hole.lineTo(right,far); hole.lineTo(right,near); hole.closePath();
@@ -1825,20 +1833,30 @@ Check your Browserslist config to be sure that your targets are set up correctly
       mainApronMesh.receiveShadow = true;
       mainTopGroup.add(mainApronMesh);
 
-      // Flush walnut access cover with cable slots along both long edges.
+      // The lid sits flush. Its straight edge faces visitors and its cable slit faces the CEO.
+      const hatch = SPEC.cableHatch;
+      const lidWidth = hatch.width - 2 * hatch.lidClearance;
+      const lidDepth = hatch.depth - 2 * hatch.lidClearance;
+      const lidThickness = 10;
       const coverOutline = new THREE.Shape();
-      coverOutline.moveTo(0,0);
-      coverOutline.lineTo(38,0); coverOutline.quadraticCurveTo(40,14,48,14);
-      coverOutline.lineTo(248,14); coverOutline.quadraticCurveTo(256,14,258,0);
-      coverOutline.lineTo(296,0); coverOutline.lineTo(296,146);
-      coverOutline.lineTo(258,146); coverOutline.quadraticCurveTo(256,132,248,132);
-      coverOutline.lineTo(48,132); coverOutline.quadraticCurveTo(40,132,38,146);
-      coverOutline.lineTo(0,146); coverOutline.closePath();
-      const coverGeo = new THREE.ExtrudeGeometry(coverOutline,{depth:10,bevelEnabled:false});
-      coverGeo.rotateX(-Math.PI/2);
-      const cover = new THREE.Mesh(coverGeo,walnutMat);
+      coverOutline.moveTo(0, 0);
+      coverOutline.lineTo(38, 0);
+      coverOutline.quadraticCurveTo(40, 14, 48, 14);
+      coverOutline.lineTo(lidWidth - 48, 14);
+      coverOutline.quadraticCurveTo(lidWidth - 40, 14, lidWidth - 38, 0);
+      coverOutline.lineTo(lidWidth, 0);
+      coverOutline.lineTo(lidWidth, lidDepth);
+      coverOutline.lineTo(0, lidDepth);
+      coverOutline.closePath();
+      const coverGeo = new THREE.ExtrudeGeometry(coverOutline, {depth: lidThickness, bevelEnabled: false});
+      coverGeo.rotateX(-Math.PI / 2);
+      const cover = new THREE.Mesh(coverGeo, walnutMat);
       cover.name = "Cable access cover";
-      cover.position.set((SPEC.totalLength-296)/2,770,298);
+      cover.position.set(
+        hatch.fromCeoLeft + hatch.lidClearance,
+        SPEC.baseDeskHeight - lidThickness,
+        hatch.fromVisitorEdge + hatch.depth - hatch.lidClearance
+      );
       cover.castShadow = cover.receiveShadow = true;
       mainTopGroup.add(cover);
 
@@ -2298,20 +2316,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
         transparent: true,
         opacity: 0.82
       });
-      const redDashedMat = new THREE.LineDashedMaterial({
-        color: 0xdc2626,
-        dashSize: 28,
-        gapSize: 16,
-        linewidth: 2
-      });
-      const chairPlanMat = new THREE.LineDashedMaterial({
-        color: 0x2563eb,
-        dashSize: 32,
-        gapSize: 18,
-        transparent: true,
-        opacity: 0.72
-      });
-
       const dimensionAnchors = []; // Stores { id, pos: THREE.Vector3, text, variant, dynamicY? }
 
       function addCadDimension(p1, p2, ext1, ext2, labelText, variant = "default", dynamicYMode = "none") {
@@ -2359,7 +2363,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
       function rebuildCadOverlay() {
         while (cadOverlayGroup.children.length > 0) {
-          cadOverlayGroup.remove(cadOverlayGroup.children[0]);
+          const line = cadOverlayGroup.children[0];
+          line.geometry.dispose();
+          cadOverlayGroup.remove(line);
         }
         dimensionAnchors.length = 0;
 
@@ -2399,7 +2405,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           "top"
         );
 
-        // 4) L-Return Wing Width (700 or 750 mm) & Extension Depth (700 mm)
+        // 4) L-return width
         addCadDimension(
           new THREE.Vector3(0, topY, 1690),
           new THREE.Vector3(wWing, topY, 1690),
@@ -2410,28 +2416,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
           "top"
         );
 
-        addCadDimension(
-          new THREE.Vector3(wWing + 120, topY, 850),
-          new THREE.Vector3(wWing + 120, topY, 1550),
-          new THREE.Vector3(wWing + 15, topY, 850),
-          new THREE.Vector3(wWing + 15, topY, 1550),
-          "700 mm",
-          "default",
-          "top"
-        );
-
-        // 5) Main Desk Surface Height (780 mm or current elevated height)
-        addCadDimension(
-          new THREE.Vector3(2240, 0, 850),
-          new THREE.Vector3(2240, topY, 850),
-          new THREE.Vector3(2115, 0, 850),
-          new THREE.Vector3(2115, topY, 850),
-          `${topY} mm`,
-          "default",
-          "stretchTop"
-        );
-
-        // 6) Riser Shelf Dimensions: 1000 mm Length, 325 mm Depth, 150 mm Height
+        // Riser dimensions appear when the accessory is shown.
         if (objects.Riser.group.visible) {
           const offset = objects.Riser.group.position;
           addCadDimension(
@@ -2465,168 +2450,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
           );
         }
 
-        // 7) Annotated Cutout (337 x 53 mm) & 60 mm / 60 mm Offsets + Red Dashed Line
+        // Set out the charging faceplate from the visitor edge (Z=0) and CEO's left edge (X=0).
+        const stripLeft = SPEC.cutoutOffsetEdge;
+        const stripRight = stripLeft + SPEC.cutoutDepth;
+        const stripEnd = SPEC.mainDepth - SPEC.cutoutOffsetCorner;
+        const stripStart = stripEnd - SPEC.cutoutWidth;
+        const y = topY + 4;
+        const point = (x, z) => new THREE.Vector3(x, y, z);
+
+        // Retain the original size callout alongside the strip.
         addCadDimension(
-          new THREE.Vector3(175, topY + 4, 453),
-          new THREE.Vector3(175, topY + 4, 790),
-          new THREE.Vector3(115, topY + 4, 453),
-          new THREE.Vector3(115, topY + 4, 790),
-          "337 × 53",
-          "emerald",
-          "top"
+          point(stripRight + 62, stripStart), point(stripRight + 62, stripEnd),
+          point(stripRight + 2, stripStart), point(stripRight + 2, stripEnd),
+          `${SPEC.cutoutWidth} × ${SPEC.cutoutDepth}`, "emerald", "top"
         );
 
-        // 8) Under-Desk & Floor Base Dimensions (1600, 170, 458, 262, 350x350 cabinet, 230 right offset)
-        // Clear floor span between rear-left & rear-right T-feet: 1600 mm (X = 250..1850 at Z = 425)
+        // Longitudinal setback to the visitor-facing end of the faceplate.
         addCadDimension(
-          new THREE.Vector3(250, 12, 540),
-          new THREE.Vector3(1850, 12, 540),
-          new THREE.Vector3(250, 12, 465),
-          new THREE.Vector3(1850, 12, 465),
-          "1600 mm",
-          "default",
-          "floor"
+          point(stripRight, 0), point(stripRight, stripStart),
+          null, null, `${stripStart} mm`, "emerald", "top"
         );
 
-        // Outer edge to rear-left leg center inset: 200 mm (inner column edge 170 mm)
+        // Side clearance to the outer long edge of the faceplate.
+        const sideDimZ = stripStart + SPEC.cutoutDepth;
         addCadDimension(
-          new THREE.Vector3(0, topY - 85, 540),
-          new THREE.Vector3(170, topY - 85, 540),
-          new THREE.Vector3(0, topY - 85, 390),
-          new THREE.Vector3(170, topY - 85, 390),
-          "170",
-          "default",
-          "top"
-        );
-
-        // Wooden Modesty Panel Height (458 mm) & Floor Clearance (262 mm)
-        addCadDimension(
-          new THREE.Vector3(620, topY - 518, 100),
-          new THREE.Vector3(620, topY - 60, 100),
-          new THREE.Vector3(580, topY - 518, 110),
-          new THREE.Vector3(580, topY - 60, 110),
-          "458 mm",
-          "default",
-          "top"
-        );
-
-        addCadDimension(
-          new THREE.Vector3(620, 0, 100),
-          new THREE.Vector3(620, topY - 518, 100),
-          new THREE.Vector3(580, 0, 110),
-          new THREE.Vector3(580, topY - 518, 110),
-          "262 mm",
-          "default",
-          "stretchModesty"
-        );
-
-        // Updated 3-Drawer Cabinet Dimensions: 350 mm Width (X = 1520..1870), 350 mm Depth (Z = 280..630), 360 mm Height
-        addCadDimension(
-          new THREE.Vector3(1520, topY - 455, 630),
-          new THREE.Vector3(1870, topY - 455, 630),
-          new THREE.Vector3(1520, topY - 440, 630),
-          new THREE.Vector3(1870, topY - 440, 630),
-          "350 mm (Cab W)",
-          "emerald",
-          "top"
-        );
-
-        addCadDimension(
-          new THREE.Vector3(1485, topY - 440, 280),
-          new THREE.Vector3(1485, topY - 440, 630),
-          new THREE.Vector3(1520, topY - 440, 280),
-          new THREE.Vector3(1520, topY - 440, 630),
-          "350 mm (Cab D)",
-          "emerald",
-          "top"
-        );
-
-        // 230 mm Offset from Right Edge of Table (X = 1870..2100 mm)
-        addCadDimension(
-          new THREE.Vector3(1870, topY - 455, 630),
-          new THREE.Vector3(2100, topY - 455, 630),
-          new THREE.Vector3(1870, topY - 440, 630),
-          new THREE.Vector3(2100, topY - 80, 630),
-          "230 mm",
-          "red",
-          "top"
-        );
-
-        // 3-Drawer Unit Vertical Height: 360 mm
-        addCadDimension(
-          new THREE.Vector3(1520, topY - 440, 665),
-          new THREE.Vector3(1520, topY - 80, 665),
-          new THREE.Vector3(1520, topY - 440, 630),
-          new THREE.Vector3(1520, topY - 80, 630),
-          "350 mm",
-          "default",
-          "top"
-        );
-
-        // Cable Box Depth/Length Reference: 340 mm
-        addCadDimension(
-          new THREE.Vector3(730, topY - 175, 100),
-          new THREE.Vector3(1070, topY - 175, 100),
-          new THREE.Vector3(730, topY - 150, 100),
-          new THREE.Vector3(1070, topY - 150, 100),
-          "340 mm",
-          "default",
-          "top"
-        );
-
-        // 9) Floor-Plan 1000 mm Chair Clearance Zone & Ergonomic Chair Plan Outline
-        const zoneX0 = wWing + 40;
-        const zoneX1 = zoneX0 + 1000;
-        const zoneZ0 = SPEC.mainDepth + 30;
-        const zoneZ1 = SPEC.totalDepth;
-
-        const zonePts = [
-          new THREE.Vector3(zoneX0, 2, zoneZ0),
-          new THREE.Vector3(zoneX1, 2, zoneZ0),
-          new THREE.Vector3(zoneX1, 2, zoneZ1),
-          new THREE.Vector3(zoneX0, 2, zoneZ1),
-          new THREE.Vector3(zoneX0, 2, zoneZ0)
-        ];
-        const zoneLine = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(zonePts),
-          chairPlanMat
-        );
-        zoneLine.computeLineDistances();
-        cadOverlayGroup.add(zoneLine);
-
-        // Stylized Architectural Plan-View Chair Outline inside the 1000 mm zone
-        const cx = (zoneX0 + zoneX1) / 2;
-        const cz = (zoneZ0 + zoneZ1) / 2 + 30;
-        const chairPts = [];
-        const cw = 260;
-        const cd = 250;
-        // Rounded U-shaped backrest + front seat edge matching floor plan sketch
-        const steps = 20;
-        for (let i = 0; i <= steps; i++) {
-          const ang = -Math.PI / 2 + (i / steps) * Math.PI;
-          chairPts.push(
-            new THREE.Vector3(cx + Math.cos(ang) * cw, 2, cz + Math.sin(ang) * cd)
-          );
-        }
-        chairPts.push(new THREE.Vector3(cx - cw * 0.7, 2, cz + cd));
-        chairPts.push(new THREE.Vector3(cx - cw * 0.7, 2, cz - cd));
-        chairPts.push(new THREE.Vector3(cx, 2, cz - cd));
-
-        const chairOutline = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(chairPts),
-          chairPlanMat
-        );
-        chairOutline.computeLineDistances();
-        cadOverlayGroup.add(chairOutline);
-
-        addCadDimension(
-          new THREE.Vector3(zoneX0, 2, zoneZ1 + 140),
-          new THREE.Vector3(zoneX1, 2, zoneZ1 + 140),
-          new THREE.Vector3(zoneX0, 2, zoneZ1),
-          new THREE.Vector3(zoneX1, 2, zoneZ1),
-          "1000 mm (Chair)",
-          "blue",
-          "floor"
+          point(0, sideDimZ), point(stripLeft, sideDimZ),
+          null, null, `${stripLeft} mm`, "emerald", "top"
         );
 
         // Rebuild HTML label DOM nodes
