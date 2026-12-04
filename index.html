@@ -1527,9 +1527,9 @@ Check your Browserslist config to be sure that your targets are set up correctly
         legInset: 170,         // Column centers at X = 170 & X = 1930 mm
         legColWidth: 60,
         drawerHeight: 360,     // Y = 340..700 mm
-        modestyHeight: 458,    // Y = 262..720 mm
-        modestyClearance: 262, // Floor clearance
-        cableBoxDepth: 340,
+        modestyInset: 250,     // Outside face measured from the visitor and return edges
+        modestyThickness: 20,
+        modestyClearance: 262, // Floor clearance at the lowest desk setting
         cableHatch: {
           fromCeoLeft: 200,
           fromVisitorEdge: 150,
@@ -1538,8 +1538,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
           lidClearance: 2
         },
         cutoutWidth: 337,      // Along Z (Z = 453..790 mm)
-        cutoutDepth: 53,       // Along X (X = 60..113 mm)
-        cutoutOffsetEdge: 60,  // 60 mm from X = 0
+        cutoutDepth: 53,       // Along X (X = 100..153 mm)
+        cutoutOffsetEdge: 100, // From the CEO’s left edge to the long side of the plate
         cutoutOffsetCorner: 60 // 60 mm from Z = 850
       };
 
@@ -1976,7 +1976,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       riserGroup.add(riserRightSide);
 
       // ------------------------------------------------------------------------
-      // 5D. UNDER-DESK COMPONENTS (Keyboard Tray, 3-Drawer Unit, Modesty, Cable Box)
+      // 5D. UNDER-DESK COMPONENTS (Keyboard Tray and 3-Drawer Unit)
       // ------------------------------------------------------------------------
       // 1) Pull-Out Wooden Keyboard Tray (木质键盘盒)
       // Centered under main desk (X = 725..1375 mm -> width 650 mm), depth 525 mm (Z = 325..850 mm)
@@ -2077,61 +2077,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
         drawerCabinetGroup.add(pullMesh);
       }
 
-      // 3) Wooden Modesty Panel / Baffle (木质挡板)
-      // Height = 458 mm, Floor Clearance = 262 mm (Y = 262..720 mm)
-      // Spans between rear-left and rear-right columns (X = 230..1870 mm -> 1640 mm width) at Z = 110 mm
-      const modestyGeo = new THREE.BoxGeometry(1640, SPEC.modestyHeight, 20);
-      const modestyMesh = new THREE.Mesh(modestyGeo, walnutMat);
-      modestyMesh.position.set(
-        1050,
-        SPEC.modestyClearance + SPEC.modestyHeight / 2,
-        110
-      );
-      modestyMesh.castShadow = true;
-      modestyMesh.receiveShadow = true;
-      upperDeskGroup.add(modestyMesh);
-
-      // 4) Cable Management Wooden Box (插排木盒)
-      // Mounted under rear underside behind modesty panel (Z = 35..100 mm)
-      const cableBoxGroup = new THREE.Group();
-      cableBoxGroup.position.set(240, 580, 35);
-      upperDeskGroup.add(cableBoxGroup);
-
-      const cbLength = 1620;
-      const cbDepth = 65;
-      const cbHeight = 120;
-
-      const cbBottom = new THREE.Mesh(
-        new THREE.BoxGeometry(cbLength, 16, cbDepth),
-        walnutDarkMat
-      );
-      cbBottom.position.set(cbLength / 2, 8, cbDepth / 2);
-      cableBoxGroup.add(cbBottom);
-
-      const cbRear = new THREE.Mesh(
-        new THREE.BoxGeometry(cbLength, cbHeight, 16),
-        walnutDarkMat
-      );
-      cbRear.position.set(cbLength / 2, cbHeight / 2, 8);
-      cableBoxGroup.add(cbRear);
-
-      const cbSideGeo = new THREE.BoxGeometry(16, cbHeight, cbDepth);
-      const cbLeftCap = new THREE.Mesh(cbSideGeo, walnutDarkMat);
-      cbLeftCap.position.set(8, cbHeight / 2, cbDepth / 2);
-      cableBoxGroup.add(cbLeftCap);
-
-      const cbRightCap = new THREE.Mesh(cbSideGeo, walnutDarkMat);
-      cbRightCap.position.set(cbLength - 8, cbHeight / 2, cbDepth / 2);
-      cableBoxGroup.add(cbRightCap);
-
-      // Internal Surge Power Strip detail (visible in X-Ray mode or from below)
-      const powerStrip = new THREE.Mesh(
-        new THREE.BoxGeometry(340, 28, 44),
-        steelBlackMat
-      );
-      powerStrip.position.set(cbLength / 2, 30, cbDepth / 2);
-      cableBoxGroup.add(powerStrip);
-
       // ------------------------------------------------------------------------
       // 5E. 3-LEG T-FRAME METAL LIFT BASE (Matching image_8c1ec1.png Top Plan)
       // ------------------------------------------------------------------------
@@ -2200,10 +2145,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       // - Rear-Left Column: X = 170..230 (60 mm), Z = 290..390 (100 mm) -> center (200, 340)
       // - Rear-Right Column: X = 1870..1930 (60 mm), Z = 290..390 (100 mm) -> center (1900, 340)
       // - Front-Left Wing Column: X = 220..320 (100 mm), Z = 1380..1440 (60 mm) -> center (270, 1410)
+      const wingColumn = { x: 270, z: 1410, outerW: 114, outerD: 74, innerW: 100, innerD: 60 };
       const columnSpecs = [
         { x: 200, z: 340, outerW: 74, outerD: 114, innerW: 60, innerD: 100 },
         { x: 1900, z: 340, outerW: 74, outerD: 114, innerW: 60, innerD: 100 },
-        { x: 270, z: 1410, outerW: 114, outerD: 74, innerW: 100, innerD: 60 }
+        wingColumn
       ];
 
       columnSpecs.forEach((col) => {
@@ -2264,6 +2210,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
       wingTopPlate.position.set(375, 693, 1410);
       wingTopPlate.castShadow = true;
       upperDeskGroup.add(wingTopPlate);
+
+      // Two flat boards meet at a square corner. Each rises with the desk,
+      // independently of the hinge that tilts the return worktop.
+      const inset = SPEC.modestyInset;
+      const panelThickness = SPEC.modestyThickness;
+      const underside = SPEC.baseDeskHeight - SPEC.tabletopThickness;
+      const railBottom = wingStringerBeam.position.y - wingStringerBeam.geometry.parameters.height / 2;
+      const wingEnd = wingColumn.z - wingColumn.outerD / 2;
+
+      function addModestyPanel(name, x, z, width, depth, top) {
+        const height = top - SPEC.modestyClearance;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), walnutMat);
+        panel.name = name;
+        panel.position.set(x + width / 2, top - height / 2, z + depth / 2);
+        panel.castShadow = panel.receiveShadow = true;
+        upperDeskGroup.add(panel);
+      }
+
+      addModestyPanel("Visitor modesty panel", inset, inset,
+        SPEC.totalLength - 2 * inset, panelThickness, underside);
+
+      // Finish against the wing leg and below the steel rail, with no overlapping wood.
+      const returnStart = inset + panelThickness;
+      addModestyPanel("Return modesty panel", inset, returnStart,
+        panelThickness, wingEnd - returnStart, railBottom);
+
       // ------------------------------------------------------------------------
       // 5F. ANNOTATED CUTOUT (337 x 53 mm) & CAD INNER-EDGE ACCESSORIES
       // ------------------------------------------------------------------------
@@ -2271,11 +2243,11 @@ Check your Browserslist config to be sure that your targets are set up correctly
       upperDeskGroup.add(accessoriesGroup);
 
       // 1) Floor-Plan Annotated Rectangular Power Grommet Cutout (337 x 53 mm)
-      // Located at X = 60..113 mm (53 mm wide, 60 mm from X = 0 outer edge)
+      // Located at X = 100..153 mm (53 mm wide, 100 mm from the outer edge)
       // and Z = 453..790 mm (337 mm long, 60 mm from Z = 850 inner corner line)
       const cutoutGroup = new THREE.Group();
       cutoutGroup.position.set(
-        SPEC.cutoutOffsetEdge + SPEC.cutoutDepth / 2, // X = 86.5 mm
+        SPEC.cutoutOffsetEdge + SPEC.cutoutDepth / 2, // X = 126.5 mm
         SPEC.baseDeskHeight,
         SPEC.mainDepth - SPEC.cutoutOffsetCorner - SPEC.cutoutWidth / 2 // Z = 621.5 mm
       );
@@ -2318,7 +2290,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
       });
       const dimensionAnchors = []; // Stores { id, pos: THREE.Vector3, text, variant, dynamicY? }
 
-      function addCadDimension(p1, p2, ext1, ext2, labelText, variant = "default", dynamicYMode = "none") {
+      function addCadDimension(p1, p2, ext1, ext2, labelText, variant = "default", dynamicYMode = "none", leader = null) {
         const points = [];
 
         // Extension lines from object to dimension line
@@ -2353,7 +2325,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
         dimensionAnchors.push({
-          localPos: mid,
+          localPos: mid, leader,
           baseY: mid.y,
           text: labelText,
           variant,
@@ -2462,7 +2434,7 @@ Check your Browserslist config to be sure that your targets are set up correctly
         addCadDimension(
           point(stripRight + 62, stripStart), point(stripRight + 62, stripEnd),
           point(stripRight + 2, stripStart), point(stripRight + 2, stripEnd),
-          `${SPEC.cutoutWidth} × ${SPEC.cutoutDepth}`, "emerald", "top"
+          `${SPEC.cutoutWidth} × ${SPEC.cutoutDepth}`, "emerald", "top", [1,0]
         );
 
         // Longitudinal setback to the visitor-facing end of the faceplate.
@@ -2475,7 +2447,15 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const sideDimZ = stripStart + SPEC.cutoutDepth;
         addCadDimension(
           point(0, sideDimZ), point(stripLeft, sideDimZ),
-          null, null, `${stripLeft} mm`, "emerald", "top"
+          null, null, `${stripLeft} mm`, "emerald", "top", [-1,0]
+        );
+
+        // Short end of the charging plate to the fixed start line of the lift-up wing.
+        const clearanceX = (stripLeft + stripRight) / 2;
+        addCadDimension(
+          point(clearanceX, stripEnd), point(clearanceX, SPEC.mainDepth),
+          null, null,
+          `${SPEC.mainDepth - stripEnd} mm`, "emerald", "top", [0,1]
         );
 
         // Rebuild HTML label DOM nodes
@@ -2495,7 +2475,13 @@ Check your Browserslist config to be sure that your targets are set up correctly
           if (anchor.variant === "emerald") el.classList.add("accent-emerald");
           el.textContent = anchor.text;
           labelsLayer.appendChild(el);
-          return { el, anchor };
+          let line = null;
+          if (anchor.leader) {
+            line = document.createElement("span");
+            line.style.cssText = "position:absolute;height:1px;background:#276854;transform-origin:0 50%;pointer-events:none";
+            labelsLayer.prepend(line);
+          }
+          return { el, anchor, line };
         });
       }
 
@@ -3604,7 +3590,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
         const heightHalf = window.innerHeight / 2;
 
         for (let i = 0; i < badgeElements.length; i++) {
-          const { el, anchor } = badgeElements[i];
+          const { el, anchor, line } = badgeElements[i];
+          if (line) line.hidden = true;
 
           // Transform local millimeter anchor into world space
           tempVec.copy(anchor.localPos).add(deskRoot.position);
@@ -3622,8 +3609,32 @@ Check your Browserslist config to be sure that your targets are set up correctly
             continue;
           }
 
-          const screenX = tempVec.x * widthHalf + widthHalf;
-          const screenY = -(tempVec.y * heightHalf) + heightHalf;
+          let screenX = tempVec.x * widthHalf + widthHalf;
+          let screenY = -(tempVec.y * heightHalf) + heightHalf;
+
+          // Keep the short dimensions visible even when the projected span is
+          // narrower than its text. Leaders turn with the desktop in plan views.
+          if (line) {
+            const [dx,dz] = anchor.leader;
+            tempVec.copy(anchor.localPos).add(deskRoot.position);
+            tempVec.x += 100 * dx;
+            tempVec.z += 100 * dz;
+            tempVec.project(camera);
+            const vx = (tempVec.x + 1) * widthHalf - screenX;
+            const vy = (1 - tempVec.y) * heightHalf - screenY;
+            const len = Math.hypot(vx,vy);
+            const angle = len > 0.5 ? Math.atan2(vy,vx) : Math.atan2(dz,dx);
+            const ux = Math.cos(angle), uy = Math.sin(angle);
+            const radius = Math.min((dx === 1 ? 33 : dx ? 27 : 24) / Math.abs(ux), 10 / Math.abs(uy));
+            const reach = Math.max(12, Math.min(30, len * 0.55));
+            line.hidden = false;
+            line.style.left = screenX + "px";
+            line.style.top = screenY + "px";
+            line.style.width = reach + "px";
+            line.style.transform = "rotate(" + angle + "rad)";
+            screenX += ux * (reach + radius);
+            screenY += uy * (reach + radius);
+          }
 
           el.style.opacity = "1";
           el.style.left = `${screenX.toFixed(1)}px`;
